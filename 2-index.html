@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NovaTech | متجر الأجهزة الإلكترونية</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Arial, sans-serif; }
+  body { background: #f4f6fb; color: #1a2233; }
+  header { background: #0d1b3e; color: #fff; padding: 14px 24px; display: flex; align-items: center; gap: 18px; position: sticky; top: 0; z-index: 10; }
+  header .logo { font-size: 22px; font-weight: 800; }
+  header .logo span { color: #4da3ff; }
+  nav { display: flex; gap: 14px; margin-inline-start: auto; align-items: center; }
+  nav button, nav a.btn { background: none; border: 1px solid #4da3ff; color: #fff; padding: 7px 14px; border-radius: 8px; cursor: pointer; font-size: 14px; text-decoration: none; }
+  nav button.primary { background: #4da3ff; border-color: #4da3ff; }
+  .hero { background: linear-gradient(135deg, #0d1b3e, #1e3a8a); color: #fff; padding: 34px 24px; text-align: center; }
+  .hero h1 { font-size: 26px; margin-bottom: 8px; }
+  .hero p { opacity: .85; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 18px; padding: 24px; max-width: 1200px; margin: auto; }
+  .card { background: #fff; border-radius: 14px; overflow: hidden; box-shadow: 0 2px 10px rgba(13,27,62,.08); display: flex; flex-direction: column; }
+  .card img { width: 100%; height: 160px; object-fit: cover; }
+  .card .body { padding: 14px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
+  .card h3 { font-size: 16px; }
+  .muted { color: #6b7280; font-size: 13px; }
+  .price { font-size: 18px; font-weight: 700; color: #0d6efd; }
+  .old { text-decoration: line-through; color: #9ca3af; font-size: 13px; margin-inline-start: 6px; }
+  .stock { font-size: 12px; color: #059669; }
+  .card button { background: #0d1b3e; color: #fff; border: 0; padding: 9px; border-radius: 8px; cursor: pointer; margin-top: auto; }
+  .card button:disabled { background: #9ca3af; cursor: not-allowed; }
+  .badge { background: #dcfce7; color: #166534; font-size: 11px; padding: 2px 8px; border-radius: 20px; width: fit-content; }
+  .drawer { position: fixed; inset-inline-start: 0; top: 0; bottom: 0; width: 360px; max-width: 92vw; background: #fff; box-shadow: 0 0 30px rgba(0,0,0,.2); padding: 20px; overflow-y: auto; display: none; z-index: 30; }
+  .drawer.open { display: block; }
+  .drawer h2 { margin-bottom: 12px; }
+  .cart-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid #eee; font-size: 14px; gap: 8px; }
+  .cart-row input { width: 52px; padding: 4px; }
+  .total { font-size: 18px; font-weight: 700; margin: 14px 0; }
+  input, select, textarea { width: 100%; padding: 9px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 14px; margin-bottom: 9px; }
+  label { font-size: 13px; color: #374151; display: block; margin-bottom: 3px; }
+  .btn { background: #0d6efd; color: #fff; border: 0; padding: 11px; border-radius: 8px; cursor: pointer; width: 100%; font-size: 15px; }
+  .btn.secondary { background: #e5e7eb; color: #111; }
+  .modal { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: none; align-items: center; justify-content: center; z-index: 40; }
+  .modal.open { display: flex; }
+  .modal .box { background: #fff; border-radius: 14px; padding: 24px; width: 380px; max-width: 92vw; }
+  .tabs { display: flex; gap: 8px; margin-bottom: 14px; }
+  .tabs button { flex: 1; padding: 8px; border: 1px solid #d1d5db; background: #fff; border-radius: 8px; cursor: pointer; }
+  .tabs button.active { background: #0d1b3e; color: #fff; }
+  .msg { padding: 10px; border-radius: 8px; font-size: 14px; margin-bottom: 10px; display: none; }
+  .msg.ok { background: #dcfce7; color: #166534; display: block; }
+  .msg.err { background: #fee2e2; color: #991b1b; display: block; }
+  .order-row { border: 1px solid #e5e7eb; border-radius: 10px; padding: 10px; margin-bottom: 8px; font-size: 14px; }
+  .status { padding: 2px 10px; border-radius: 20px; font-size: 12px; }
+  .status.pending { background: #fef9c3; color: #854d0e; }
+  .status.confirmed { background: #dbeafe; color: #1e40af; }
+  .status.shipped { background: #dcfce7; color: #166534; }
+  .status.cancelled { background: #fee2e2; color: #991b1b; }
+  #backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.25); display: none; z-index: 20; }
+  #backdrop.open { display: block; }
+  footer { text-align: center; padding: 18px; color: #6b7280; font-size: 13px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">Nova<span>Tech</span></div>
+  <nav>
+    <span id="whoami" class="muted" style="color:#cbd5e1"></span>
+    <button id="btnOrders" style="display:none">طلباتي</button>
+    <button id="btnAuth">دخول / حساب جديد</button>
+    <button id="btnCart" class="primary">السلة 🛒 <span id="cartCount">0</span></button>
+  </nav>
+</header>
+
+<section class="hero">
+  <h1>أحدث الأجهزة الإلكترونية بأفضل الأسعار</h1>
+  <p>موبايلات، لابتوبات، سماعات وقطع كمبيوتر — كل اللي محتاجه في مكان واحد</p>
+</section>
+
+<main class="grid" id="grid"></main>
+<footer>NovaTech © 2026 — متجر تجريبي لكتاب Agentic AI</footer>
+
+<div id="backdrop"></div>
+
+<aside class="drawer" id="cartDrawer">
+  <h2>سلة المشتريات</h2>
+  <div id="cartItems"></div>
+  <div class="total" id="cartTotal">الإجمالي: 0 جنيه</div>
+  <h3 style="margin:10px 0">بيانات الطلب</h3>
+  <div class="msg" id="orderMsg"></div>
+  <label>الاسم بالكامل</label><input id="fName" placeholder="مثال: أحمد طرطور">
+  <label>رقم الموبايل</label><input id="fPhone" placeholder="01xxxxxxxxx">
+  <label>العنوان</label><input id="fAddr" placeholder="الشارع والمنطقة">
+  <label>المحافظة</label><input id="fGov" placeholder="القاهرة">
+  <label>طريقة الدفع</label>
+  <select id="fPay"><option value="cash_on_delivery">الدفع عند الاستلام</option></select>
+  <button class="btn" id="btnPlace">تأكيد الطلب</button>
+  <button class="btn secondary" id="btnCloseCart" style="margin-top:8px">متابعة التسوق</button>
+</aside>
+
+<div class="modal" id="authModal">
+  <div class="box">
+    <div class="tabs">
+      <button id="tabLogin" class="active">دخول</button>
+      <button id="tabSignup">حساب جديد</button>
+    </div>
+    <div class="msg" id="authMsg"></div>
+    <label>البريد الإلكتروني</label><input id="aEmail" type="email" placeholder="you@example.com">
+    <label>كلمة السر</label><input id="aPass" type="password" placeholder="••••••••">
+    <div id="nameRow" style="display:none"><label>الاسم</label><input id="aName" placeholder="اسمك"></div>
+    <button class="btn" id="btnDoAuth">دخول</button>
+    <button class="btn secondary" id="btnCloseAuth" style="margin-top:8px">إلغاء</button>
+  </div>
+</div>
+
+<div class="modal" id="ordersModal">
+  <div class="box" style="width:480px">
+    <h2 style="margin-bottom:12px">طلباتي</h2>
+    <div id="ordersList"></div>
+    <button class="btn secondary" id="btnCloseOrders">إغلاق</button>
+  </div>
+</div>
+
+<script>
+const sb = supabase.createClient(window.APP_CONFIG.SUPABASE_URL, window.APP_CONFIG.SUPABASE_ANON_KEY);
+let products = [], cart = JSON.parse(localStorage.getItem('novatech_cart') || '[]'), user = null;
+const STATUS_AR = { pending: 'معلق', confirmed: 'تم التأكيد', shipped: 'تم الشحن', cancelled: 'ملغي' };
+const $ = id => document.getElementById(id);
+const fmt = n => Number(n).toLocaleString('ar-EG') + ' جنيه';
+
+async function loadProducts() {
+  const { data, error } = await sb.from('products').select('*, categories(name)').order('featured', { ascending: false }).order('id');
+  if (error) { $('grid').innerHTML = '<p>خطأ في تحميل المنتجات: ' + error.message + '</p>'; return; }
+  products = data;
+  render();
+}
+
+function render() {
+  $('grid').innerHTML = products.map(p => `
+    <div class="card">
+      <img src="${p.image_url || ''}" alt="${p.name}" onerror="this.style.background='#e5e7eb';this.src=''">
+      <div class="body">
+        ${p.featured ? '<span class="badge">منتج مميز</span>' : ''}
+        <h3>${p.name}</h3>
+        <div class="muted">${p.brand || ''} ${p.categories ? '· ' + p.categories.name : ''}</div>
+        <div><span class="price">${fmt(p.price)}</span>${p.old_price && p.old_price > p.price ? '<span class="old">' + fmt(p.old_price) + '</span>' : ''}</div>
+        <div class="stock">${p.stock > 0 ? 'متوفر: ' + p.stock + ' قطعة' : 'نفد من المخزون'}</div>
+        <div class="muted">${p.description || ''}</div>
+        <button ${p.stock < 1 ? 'disabled' : ''} onclick="addToCart(${p.id})">أضف إلى السلة</button>
+      </div>
+    </div>`).join('');
+}
+
+window.addToCart = function(id) {
+  const p = products.find(x => x.id === id);
+  const row = cart.find(x => x.product_id === id);
+  if (row) row.quantity = Math.min(row.quantity + 1, p.stock);
+  else cart.push({ product_id: id, name: p.name, price: p.price, quantity: 1 });
+  saveCart(); openCart();
+};
+
+function saveCart() {
+  localStorage.setItem('novatech_cart', JSON.stringify(cart));
+  $('cartCount').textContent = cart.reduce((s, r) => s + r.quantity, 0);
+  renderCart();
+}
+
+function renderCart() {
+  $('cartItems').innerHTML = cart.length ? cart.map((r, i) => `
+    <div class="cart-row">
+      <span>${r.name}</span>
+      <span><input type="number" min="1" value="${r.quantity}" onchange="setQty(${i}, this.value)"> × ${fmt(r.price)}</span>
+      <button onclick="delRow(${i})" style="background:none;border:0;color:#dc2626;cursor:pointer">✕</button>
+    </div>`).join('') : '<p class="muted">السلة فارغة</p>';
+  $('cartTotal').textContent = 'الإجمالي: ' + fmt(cart.reduce((s, r) => s + r.price * r.quantity, 0));
+}
+
+window.setQty = (i, q) => { cart[i].quantity = Math.max(1, parseInt(q) || 1); saveCart(); };
+window.delRow = i => { cart.splice(i, 1); saveCart(); };
+
+function openCart() { $('cartDrawer').classList.add('open'); $('backdrop').classList.add('open'); }
+function closeCart() { $('cartDrawer').classList.remove('open'); $('backdrop').classList.remove('open'); }
+
+$('btnCart').onclick = openCart;
+$('btnCloseCart').onclick = closeCart;
+$('backdrop').onclick = closeCart;
+
+$('btnPlace').onclick = async () => {
+  const msg = $('orderMsg'); msg.className = 'msg';
+  if (!cart.length) { msg.className = 'msg err'; msg.textContent = 'السلة فارغة'; return; }
+  const email = user ? user.email : prompt('اكتب بريدك الإلكتروني لإتمام الطلب:');
+  if (!email) return;
+  const payload = {
+    p_email: email, p_name: $('fName').value, p_phone: $('fPhone').value,
+    p_address: $('fAddr').value, p_gov: $('fGov').value,
+    p_items: cart.map(r => ({ product_id: r.product_id, quantity: r.quantity }))
+  };
+  $('btnPlace').disabled = true; $('btnPlace').textContent = 'جارٍ إرسال الطلب...';
+  const { data, error } = await sb.rpc('place_order', payload);
+  $('btnPlace').disabled = false; $('btnPlace').textContent = 'تأكيد الطلب';
+  if (error) { msg.className = 'msg err'; msg.textContent = 'فشل الطلب: ' + error.message; return; }
+  msg.className = 'msg ok'; msg.textContent = 'تم استلام طلبك بنجاح! رقم الطلب: ' + data;
+  cart = []; saveCart(); loadProducts();
+};
+
+// auth
+let mode = 'login';
+$('btnAuth').onclick = () => { $('authModal').classList.add('open'); };
+$('btnCloseAuth').onclick = () => $('authModal').classList.remove('open');
+$('tabLogin').onclick = () => { mode = 'login'; $('tabLogin').classList.add('active'); $('tabSignup').classList.remove('active'); $('nameRow').style.display = 'none'; $('btnDoAuth').textContent = 'دخول'; };
+$('tabSignup').onclick = () => { mode = 'signup'; $('tabSignup').classList.add('active'); $('tabLogin').classList.remove('active'); $('nameRow').style.display = 'block'; $('btnDoAuth').textContent = 'إنشاء الحساب'; };
+
+$('btnDoAuth').onclick = async () => {
+  const msg = $('authMsg'); msg.className = 'msg';
+  const email = $('aEmail').value.trim(), pass = $('aPass').value;
+  if (mode === 'signup') {
+    const { error } = await sb.auth.signUp({ email, password: pass, options: { data: { full_name: $('aName').value } } });
+    if (error) { msg.className = 'msg err'; msg.textContent = error.message; return; }
+    msg.className = 'msg ok'; msg.textContent = 'تم إنشاء الحساب! افتح بريدك الإلكتروني واضغط رابط التأكيد ثم سجّل الدخول.';
+  } else {
+    const { error } = await sb.auth.signInWithPassword({ email, password: pass });
+    if (error) { msg.className = 'msg err'; msg.textContent = error.message; return; }
+    $('authModal').classList.remove('open');
+  }
+};
+
+sb.auth.onAuthStateChange(async (_e, session) => {
+  user = session ? session.user : null;
+  $('whoami').textContent = user ? user.email : '';
+  $('btnAuth').textContent = user ? 'تسجيل الخروج' : 'دخول / حساب جديد';
+  $('btnOrders').style.display = user ? '' : 'none';
+  if (user) $('btnAuth').onclick = async () => { await sb.auth.signOut(); location.reload(); };
+  else $('btnAuth').onclick = () => $('authModal').classList.add('open');
+});
+
+$('btnOrders').onclick = async () => {
+  $('ordersModal').classList.add('open');
+  const { data } = await sb.from('orders').select('*, order_items(product_name, quantity, unit_price)').eq('customer_email', user.email).order('id', { ascending: false });
+  $('ordersList').innerHTML = data && data.length ? data.map(o => `
+    <div class="order-row">
+      <b>طلب رقم ${o.id}</b> — <span class="status ${o.status}">${STATUS_AR[o.status] || o.status}</span>
+      <div class="muted">${new Date(o.created_at).toLocaleString('ar-EG')}</div>
+      <div>${(o.order_items || []).map(i => i.product_name + ' ×' + i.quantity).join('، ')}</div>
+      <div><b>${fmt(o.total)}</b> — ${o.payment_method === 'cash_on_delivery' ? 'الدفع عند الاستلام' : o.payment_method}</div>
+    </div>`).join('') : '<p class="muted">لا توجد طلبات بعد</p>';
+};
+$('btnCloseOrders').onclick = () => $('ordersModal').classList.remove('open');
+
+saveCart();
+loadProducts();
+</script>
+</body>
+</html>

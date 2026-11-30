@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NovaTech Admin | لوحة تحكم الأدمن</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Arial, sans-serif; }
+  body { background: #0f172a; color: #e2e8f0; min-height: 100vh; }
+  header { background: #020617; padding: 14px 24px; display: flex; align-items: center; gap: 16px; }
+  header .logo { font-size: 20px; font-weight: 800; }
+  header .logo span { color: #38bdf8; }
+  header .tag { background: #7c3aed; font-size: 11px; padding: 3px 10px; border-radius: 20px; }
+  header nav { margin-inline-start: auto; display: flex; gap: 10px; }
+  header button { background: #1e293b; color: #e2e8f0; border: 1px solid #334155; padding: 7px 14px; border-radius: 8px; cursor: pointer; }
+  .wrap { max-width: 1150px; margin: 22px auto; padding: 0 18px; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 14px; margin-bottom: 22px; }
+  .stat { background: #1e293b; border-radius: 12px; padding: 16px; }
+  .stat .num { font-size: 26px; font-weight: 800; color: #38bdf8; }
+  .stat .lbl { font-size: 13px; color: #94a3b8; }
+  .panel { background: #1e293b; border-radius: 12px; padding: 18px; margin-bottom: 20px; }
+  .panel h2 { font-size: 17px; margin-bottom: 12px; color: #f1f5f9; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { padding: 8px 10px; text-align: right; border-bottom: 1px solid #334155; }
+  th { color: #94a3b8; font-weight: 600; }
+  input, select, textarea { background: #0f172a; border: 1px solid #334155; color: #e2e8f0; padding: 8px; border-radius: 8px; font-size: 13px; width: 100%; margin-bottom: 8px; }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .row3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+  .btn { background: #0ea5e9; border: 0; color: #fff; padding: 10px 18px; border-radius: 8px; cursor: pointer; font-size: 14px; }
+  .msg { padding: 9px; border-radius: 8px; font-size: 13px; margin-bottom: 10px; display: none; }
+  .msg.ok { background: #064e3b; color: #a7f3d0; display: block; }
+  .msg.err { background: #7f1d1d; color: #fecaca; display: block; }
+  .status { padding: 2px 10px; border-radius: 20px; font-size: 12px; }
+  .status.pending { background: #713f12; color: #fde68a; }
+  .status.confirmed { background: #1e3a8a; color: #bfdbfe; }
+  .status.shipped { background: #14532d; color: #bbf7d0; }
+  .status.cancelled { background: #7f1d1d; color: #fecaca; }
+  #loginBox { max-width: 380px; margin: 90px auto; }
+  #app { display: none; }
+  select.sel { width: auto; margin: 0; padding: 5px 8px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">Nova<span>Tech</span></div>
+  <span class="tag">لوحة تحكم الأدمن</span>
+  <nav>
+    <span id="who" style="color:#94a3b8;font-size:13px"></span>
+    <button id="btnOut" style="display:none">خروج</button>
+  </nav>
+</header>
+
+<div class="wrap" id="loginBox">
+  <div class="panel">
+    <h2>دخول الأدمن</h2>
+    <div class="msg" id="loginMsg"></div>
+    <label>البريد الإلكتروني</label><input id="aEmail" type="email">
+    <label>كلمة السر</label><input id="aPass" type="password">
+    <button class="btn" id="btnLogin">دخول</button>
+  </div>
+</div>
+
+<div class="wrap" id="app">
+  <div class="stats">
+    <div class="stat"><div class="num" id="sProducts">0</div><div class="lbl">منتج</div></div>
+    <div class="stat"><div class="num" id="sOrders">0</div><div class="lbl">طلب</div></div>
+    <div class="stat"><div class="num" id="sCustomers">0</div><div class="lbl">عميل</div></div>
+    <div class="stat"><div class="num" id="sSales">0</div><div class="lbl">إجمالي المبيعات (جنيه)</div></div>
+  </div>
+
+  <div class="panel">
+    <h2>إضافة منتج جديد</h2>
+    <div class="msg" id="addMsg"></div>
+    <div class="row2">
+      <div><label>اسم المنتج</label><input id="pName"></div>
+      <div><label>العلامة التجارية</label><input id="pBrand"></div>
+    </div>
+    <div class="row3">
+      <div><label>السعر الحالي</label><input id="pPrice" type="number"></div>
+      <div><label>السعر قبل الخصم</label><input id="pOld" type="number"></div>
+      <div><label>المخزون</label><input id="pStock" type="number"></div>
+    </div>
+    <div class="row2">
+      <div><label>الفئة</label><select id="pCat"></select></div>
+      <div><label>رابط الصورة</label><input id="pImg" placeholder="https://..."></div>
+    </div>
+    <label>وصف مختصر</label><textarea id="pDesc" rows="2"></textarea>
+    <label><input type="checkbox" id="pFeat" style="width:auto"> منتج مميز يظهر في الرئيسية</label>
+    <br><button class="btn" id="btnAdd">حفظ المنتج</button>
+  </div>
+
+  <div class="panel">
+    <h2>الطلبات</h2>
+    <div class="msg" id="ordMsg"></div>
+    <table id="ordersTable">
+      <thead><tr><th>رقم</th><th>العميل</th><th>الموبايل</th><th>العنوان</th><th>المنتجات</th><th>الإجمالي</th><th>الدفع</th><th>الحالة</th><th>تغيير الحالة</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+
+  <div class="panel">
+    <h2>المنتجات والمخزون</h2>
+    <table id="productsTable">
+      <thead><tr><th>رقم</th><th>المنتج</th><th>العلامة</th><th>السعر</th><th>المخزون</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+const sb = supabase.createClient(window.APP_CONFIG.SUPABASE_URL, window.APP_CONFIG.SUPABASE_ANON_KEY);
+const $ = id => document.getElementById(id);
+const fmt = n => Number(n).toLocaleString('ar-EG');
+const STATUS_AR = { pending: 'معلق', confirmed: 'تم التأكيد', shipped: 'تم الشحن', cancelled: 'ملغي' };
+let user = null;
+
+$('btnLogin').onclick = async () => {
+  const { data, error } = await sb.auth.signInWithPassword({ email: $('aEmail').value.trim(), password: $('aPass').value });
+  if (error) { $('loginMsg').className = 'msg err'; $('loginMsg').textContent = error.message; return; }
+  user = data.user; showApp();
+};
+$('btnOut').onclick = async () => { await sb.auth.signOut(); location.reload(); };
+
+sb.auth.getSession().then(({ data }) => { if (data.session) { user = data.session.user; showApp(); } });
+
+async function showApp() {
+  $('loginBox').style.display = 'none'; $('app').style.display = 'block';
+  $('who').textContent = user.email; $('btnOut').style.display = '';
+  loadAll();
+}
+
+async function loadAll() {
+  const [p, o, c] = await Promise.all([
+    sb.from('products').select('*').order('id'),
+    sb.from('orders').select('*, order_items(product_name, quantity)').order('id', { ascending: false }),
+    sb.from('customers').select('id')
+  ]);
+  $('sProducts').textContent = (p.data || []).length;
+  $('sOrders').textContent = (o.data || []).length;
+  $('sCustomers').textContent = (c.data || []).length;
+  $('sSales').textContent = fmt((o.data || []).filter(x => x.status !== 'cancelled').reduce((s, x) => s + Number(x.total), 0));
+
+  const { data: cats } = await sb.from('categories').select('*');
+  $('pCat').innerHTML = (cats || []).map(x => `<option value="${x.id}">${x.name}</option>`).join('');
+
+  document.querySelector('#productsTable tbody').innerHTML = (p.data || []).map(x => `
+    <tr><td>${x.id}</td><td>${x.name}</td><td>${x.brand || ''}</td><td>${fmt(x.price)}</td><td>${x.stock}</td></tr>`).join('');
+
+  document.querySelector('#ordersTable tbody').innerHTML = (o.data || []).map(x => `
+    <tr>
+      <td>${x.id}</td><td>${x.customer_name || ''}<br><span style="color:#94a3b8">${x.customer_email}</span></td>
+      <td>${x.phone || ''}</td><td>${x.address || ''} - ${x.governorate || ''}</td>
+      <td>${(x.order_items || []).map(i => i.product_name + ' ×' + i.quantity).join('<br>')}</td>
+      <td>${fmt(x.total)}</td><td>${x.payment_method === 'cash_on_delivery' ? 'عند الاستلام' : x.payment_method}</td>
+      <td><span class="status ${x.status}">${STATUS_AR[x.status] || x.status}</span></td>
+      <td><select class="sel" onchange="setStatus(${x.id}, this.value)">
+        ${['pending','confirmed','shipped','cancelled'].map(s => `<option value="${s}" ${s === x.status ? 'selected' : ''}>${STATUS_AR[s]}</option>`).join('')}
+      </select></td>
+    </tr>`).join('');
+}
+
+window.setStatus = async (id, status) => {
+  const { error } = await sb.from('orders').update({ status }).eq('id', id);
+  const m = $('ordMsg');
+  if (error) { m.className = 'msg err'; m.textContent = 'فشل التحديث: ' + error.message; return; }
+  await sb.from('order_status_history').insert({ order_id: id, status });
+  m.className = 'msg ok'; m.textContent = 'تم تحديث حالة الطلب رقم ' + id + ' إلى «' + STATUS_AR[status] + '»';
+  loadAll();
+};
+
+$('btnAdd').onclick = async () => {
+  const m = $('addMsg');
+  const row = {
+    name: $('pName').value, brand: $('pBrand').value,
+    price: Number($('pPrice').value), old_price: Number($('pOld').value) || null,
+    stock: Number($('pStock').value) || 0, category_id: Number($('pCat').value) || null,
+    image_url: $('pImg').value || null, description: $('pDesc').value || null,
+    featured: $('pFeat').checked
+  };
+  const { error } = await sb.from('products').insert(row);
+  if (error) { m.className = 'msg err'; m.textContent = 'فشل الحفظ: ' + error.message; return; }
+  m.className = 'msg ok'; m.textContent = 'تمت إضافة المنتج «' + row.name + '» بنجاح';
+  ['pName','pBrand','pPrice','pOld','pStock','pImg','pDesc'].forEach(i => $(i).value = '');
+  $('pFeat').checked = false;
+  loadAll();
+};
+</script>
+</body>
+</html>
