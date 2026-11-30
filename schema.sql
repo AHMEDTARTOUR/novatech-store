@@ -177,3 +177,6 @@ $$;
 
 -- allow calling the function without an account (guest checkout like the lecture demo)
 grant execute on function place_order(text, text, text, text, text, jsonb) to anon, authenticated;
+
+-- allow the storefront (anon key) to read catalog + order data
+grant select on products, categories, orders, order_items, order_status_history, customers to anon, authenticated;
